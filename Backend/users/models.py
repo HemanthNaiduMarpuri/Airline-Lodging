@@ -2,6 +2,8 @@ from django.db import models
 from django.contrib.auth.models import BaseUserManager, AbstractBaseUser, PermissionsMixin
 import uuid6
 from django.core.validators import MinValueValidator, MaxValueValidator
+from django.contrib.auth.hashers import make_password, check_password
+from django.utils import timezone
 
 class UserManager(BaseUserManager):
     def create_user(self, email, password=None, **extra_fields):
@@ -54,3 +56,24 @@ class Review(models.Model):
 
     def __str__(self):
         return f"{self.content_type} -> {self.rating}"
+
+class Otp(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid6.uuid7, editable=False)
+    user_id = models.ForeignKey(User, on_delete=models.CASCADE)
+    otp = models.CharField(max_length=255)
+    limit = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def set_otp(self, received_otp):
+        self.otp = make_password(received_otp)
+
+    def is_valid(self):
+        return (timezone.now() - self.created_at).total_seconds() < 300
+    
+    def verify_otp(self, received_otp):
+        if not received_otp:
+            return False
+        return check_password(received_otp, self.otp)
+    
+    def __str__(self):
+        return f"{self.otp} -> {self.limit}"
